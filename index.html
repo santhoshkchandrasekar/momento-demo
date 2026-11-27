@@ -1481,6 +1481,25 @@ button[aria-label="Watch Momento demo"] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .mm-gate .mm-gate-primary { animation: none; } }
 @media (max-width: 560px) { .mm-gate-title { white-space: normal; } .mm-gate-actions { flex-direction: column !important; } }
 </style>
+<style>
+/* ===== SAMPLE: a subtle dotted gold frame on MOMENTS ===== */
+div[style*="z-index: 740"] h1 span[style*="dashed"] { border: 1px dotted rgba(240,190,110,0.55) !important; border-radius: 0 10px 0 10px !important; }
+/* ===== SAMPLE: gentle lens falloff. The hands and the red book stay crisp; the rest softens slightly, nothing is darkened ===== */
+.mm-dof, #mm-grain { display: none; }
+@media (min-width: 769px) {
+  .mm-dof, #mm-grain { display: none !important; }
+  .mm-dof-off { display: block; position: fixed; inset: 0; z-index: 1; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+  #mm-dof-1 { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  #mm-dof-2 { -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+  /* fine film grain over the whole photograph: it gives the soft areas texture, so they read as lens blur, not a low-resolution image */
+  #mm-grain { display: block; position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0.16; mix-blend-mode: overlay;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  body:has(#brochure-overlay.open) #mm-grain { display: none; }
+  /* the sharp window inside the MOMENTS frame follows the frame's own corners */
+  div[style*="z-index: 600"] div[style*="overflow: hidden"][style*="pointer-events: none"][style*="height:"] { border-radius: 0 10px 0 10px !important; }
+  body:has(#brochure-overlay.open) .mm-dof { display: none; }
+}
+</style>
 </head>
 <body>
   <div id="root"></div>
@@ -2377,7 +2396,7 @@ button[aria-label="Watch Momento demo"] { display: none !important; }
 /* SAMPLE: the landing photo without the gilt ornaments on the red spine */
 (function () {
   function swap() {
-    document.querySelectorAll('div[style*="z-index: 600"] img[src$="img/hero.jpg"]').forEach(function (img) { img.src = './img/clean-hero.jpg'; });
+    document.querySelectorAll('div[style*="z-index: 600"] img[src$="img/hero.jpg"]').forEach(function (img) { img.src = './img/focus-hero.jpg'; });
   }
   swap(); setInterval(swap, 300);
 })();
@@ -2393,6 +2412,39 @@ setInterval(function () {
     var sp = document.createElement('span'); sp.className = 'mm-br'; sp.textContent = parts[1]; p.appendChild(sp);
   }
 }, 100);
+</script>
+<script>
+/* SAMPLE: one continuous focus zone traced around the far hand, the red book and the near hand, with a wide soft edge */
+(function () {
+  let key = '';
+  function place() {
+    const host = document.querySelector('div[style*="z-index: 600"] > div[style="position: absolute; inset: 0px; background: none;"]');
+    if (!host) return;
+    ['mm-dof-1', 'mm-dof-2', 'mm-grain'].forEach(id => { if (!document.getElementById(id)) { const d = document.createElement('div'); d.id = id; d.className = id === 'mm-grain' ? '' : 'mm-dof'; d.setAttribute('aria-hidden', 'true'); host.appendChild(d); key = ''; } });
+    const W = innerWidth, H = innerHeight; if (key === W + 'x' + H) return; key = W + 'x' + H;
+    const s0 = Math.max(W / 1838, H / 1150), W0 = 1440, H0 = 900, t0 = Math.max(W0 / 1838, H0 / 1150), k = s0 / t0;
+    // points measured on a 1440 x 900 screen, carried through the photo to this screen
+    const P = (sx, sy) => { const ix = 0.5 * W0 - (sx - 0.432 * W0) / 1.18, iy = 0.45 * H0 + (sy - 0.45 * H0) / 1.18;
+      const px = (ix - (W0 - 1838 * t0) / 2) / t0, py = (iy - (H0 - 1150 * t0) / 2) / t0;
+      const jx = (W - 1838 * s0) / 2 + px * s0, jy = (H - 1150 * s0) / 2 + py * s0;
+      return (0.432 * W - 1.18 * (jx - 0.5 * W)).toFixed(0) + ',' + (0.45 * H + 1.18 * (jy - 0.45 * H)).toFixed(0); };
+    const poly = pts => `<polygon points="${pts.map(p => P(p[0], p[1])).join(' ')}"/>`;
+    const shapes =
+      poly([[500, 215], [690, 215], [770, 300], [775, 640], [700, 705], [560, 690], [495, 560]]) +            // far hand
+      poly([[770, -40], [960, -40], [960, 940], [770, 940]]) +                                                // red book
+      poly([[915, 295], [1010, 295], [1230, 385], [1500, 460], [1500, 960], [1090, 960], [860, 730], [865, 620], [945, 420]]);  // near hand
+    const mask = (grow, soft) => 'url("data:image/svg+xml,' + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>` +
+      `<filter id="f" filterUnits="userSpaceOnUse" x="${-W}" y="${-H}" width="${3 * W}" height="${3 * H}"><feGaussianBlur stdDeviation="${soft * k}"/></filter>` +
+      `<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/>` +
+      `<g filter="url(#f)" fill="#000" stroke="#000" stroke-width="${2 * grow * k}" stroke-linejoin="round">${shapes}</g></mask></defs>` +
+      `<rect width="${W}" height="${H}" mask="url(#m)"/></svg>`) + '")';
+    const a = document.getElementById('mm-dof-1'), b = document.getElementById('mm-dof-2');
+    a.style.webkitMaskImage = a.style.maskImage = mask(34, 30);     // starts well clear of the skin
+    b.style.webkitMaskImage = b.style.maskImage = mask(130, 60);    // the far background, a touch softer
+  }
+  place(); setInterval(place, 400); addEventListener('resize', place);
+})();
 </script>
 </body>
 </html>
